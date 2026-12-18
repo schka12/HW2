@@ -1,3 +1,4 @@
+
 """CPS 310 - Homework 1: Inventory Manager
 Instructor solution checkpoint.
 """
@@ -50,6 +51,84 @@ def save_inventory(inventory, filename):
             file.write(
                 f'{item["name"]}|{item["category"]}|{item["quantity"]}\n'
             )
+
+
+def find_matching_items(inventory, search_term):
+    if not search_term.strip():
+        raise ValueError("Search term cannot be empty.")
+
+    return [
+        item for item in inventory
+        if search_term.lower() in item["name"].lower()
+    ]
+
+
+def remove_item_by_number(inventory, item_number):
+    if item_number < 1 or item_number > len(inventory):
+        raise ValueError("Invalid item number.")
+
+    inventory.pop(item_number - 1)
+    return inventory
+
+
+def update_item_quantity(inventory, item_number, new_quantity):
+    if item_number < 1 or item_number > len(inventory):
+        raise ValueError("Invalid item number.")
+
+    if new_quantity < 0:
+        raise ValueError("Quantity cannot be negative.")
+
+    inventory[item_number - 1]["quantity"] = new_quantity
+    return inventory
+
+
+def validate_new_item(name, category, quantity, inventory=None):
+    if not name.strip() or not category.strip():
+        raise ValueError("Name and category cannot be empty.")
+
+    if "|" in name or "|" in category:
+        raise ValueError("Name and category cannot contain |.")
+
+    if quantity < 0:
+        raise ValueError("Quantity cannot be negative.")
+
+    if inventory is None:
+        inventory = []
+
+    for item in inventory:
+        if item["name"].lower() == name.lower():
+            raise ValueError("Item already exists.")
+
+    return True
+
+
+def calculate_summary(inventory):
+    category_counts = {}
+    category_labels = {}
+
+    for item in inventory:
+        category_key = item["category"].lower()
+
+        if category_key not in category_counts:
+            category_counts[category_key] = 0
+            category_labels[category_key] = item["category"]
+
+        category_counts[category_key] += 1
+
+    categories = {
+        category_labels[key]: count
+        for key, count in category_counts.items()
+    }
+
+    return {
+        "unique_items": len(inventory),
+        "total_quantity": sum(item["quantity"] for item in inventory),
+        "low_stock": sum(
+            1 for item in inventory
+            if item["quantity"] < LOW_STOCK_THRESHOLD
+        ),
+        "categories": categories,
+    }
 
 
 def view_inventory(inventory):
@@ -158,10 +237,7 @@ def search_inventory(inventory):
         print("Search term cannot be empty.")
         return
 
-    matches = []
-    for item in inventory:
-        if search_term.lower() in item["name"].lower():
-            matches.append(item)
+    matches = find_matching_items(inventory, search_term)
 
     if not matches:
         print("No inventory items matched your search.")
@@ -177,36 +253,20 @@ def search_inventory(inventory):
 
 def display_summary(inventory):
     """Calculate and display inventory summary information."""
-    unique_items = len(inventory)
-    total_quantity = 0
-    low_stock_items = 0
-    category_counts = {}
-    category_labels = {}
-
-    for item in inventory:
-        total_quantity += item["quantity"]
-
-        if item["quantity"] < LOW_STOCK_THRESHOLD:
-            low_stock_items += 1
-
-        category_key = item["category"].lower()
-        if category_key not in category_counts:
-            category_counts[category_key] = 0
-            category_labels[category_key] = item["category"]
-        category_counts[category_key] += 1
+    summary = calculate_summary(inventory)
 
     print("\nInventory Summary")
-    print(f"Unique items: {unique_items}")
-    print(f"Total quantity: {total_quantity}")
-    print(f"Low-stock items: {low_stock_items}")
+    print(f"Unique items: {summary['unique_items']}")
+    print(f"Total quantity: {summary['total_quantity']}")
+    print(f"Low-stock items: {summary['low_stock']}")
     print("\nItems by category:")
 
-    if not category_counts:
+    if not summary["categories"]:
         print("No categories found.")
         return
 
-    for category_key, count in category_counts.items():
-        print(f"{category_labels[category_key]}: {count}")
+    for category, count in summary["categories"].items():
+        print(f"{category}: {count}")
 
 
 def main():
